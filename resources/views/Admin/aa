@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kelola Peminjaman - Admin | AksaraFlow</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Fredoka+One&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/admin/kelola-pinjaman-admin.css') }}">
+    <style>
+        /* CSS Tambahan untuk Filter & Laporan */
+        .tab-bar { display: flex; gap: 10px; margin-bottom: 25px; flex-wrap: wrap; }
+        .tab-btn {
+            padding: 10px 25px; border-radius: 50px; border: 2px solid #fff;
+            background: #fff; color: #9b8b70; font-family: 'Nunito', sans-serif;
+            font-weight: 700; font-size: 14px; cursor: pointer; transition: all 0.3s;
+            display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .tab-btn.active { background: #FF6B35; border-color: #FF6B35; color: #fff; box-shadow: 0 4px 15px rgba(255,107,53,0.3); }
+        /* CSS TOMBOL UNDUH LAPORAN BIAR STABIL */
+.btn-laporan {
+    padding: 12px 20px;
+    border-radius: 12px;
+    background: #1ABC9C;
+    color: #fff;
+    border: none;
+    border-bottom: 4px solid #148a72;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s ease; /* Biar animasinya halus */
+    position: relative;
+    top: 0;
+}
+
+/* EFEK PAS DIARAHIN KURSOR (HOVER) */
+.btn-laporan:hover {
+    background: #16a085;
+    top: -2px; /* Naik dikit biar kelihatan interaktif */
+    border-bottom-width: 6px; /* Tambahin dikit ketebalannya */
+}
+
+/* EFEK PAS DIKLIK (ACTIVE) */
+.btn-laporan:active {
+    top: 2px; /* Tombol seolah-olah kepencet ke bawah */
+    border-bottom-width: 2px;
+    box-shadow: none;
+}
+    </style>
+</head>
+
+<body>
+    <div class="bg-wrap">
+        <div class="bg-clouds"></div>
+    </div>
+
+    <nav>
+        <div class="logo"><div class="logo-name">Aksara<span>Flow</span></div></div>
+        <div class="nav-links">
+            <a href="{{ route('admin.dashboard') }}" class="nav-link">Dashboard</a>
+            <a href="{{ route('admin.buku.index') }}" class="nav-link">Kelola Buku</a>
+            <a href="{{ route('admin.siswa.index') }}" class="nav-link">Kelola Siswa</a>
+            <a href="{{ route('admin.peminjaman.tampil') }}" class="nav-link active">Kelola Transaksi</a>
+            <a href="{{ route('admin.denda.index') }}" class="nav-link">Kelola Denda</a>
+        </div>
+        @php $admin = Auth::guard('admin')->user(); @endphp
+        <div class="nav-profile">
+            <span class="nav-profile-name">{{ $admin->nama ?? 'Admin' }}</span>
+            <button class="nav-profile-btn" onclick="openModal()">
+                @if($admin->foto) <img class="nav-avatar" src="{{ Storage::url($admin->foto) }}"> 
+                @else <div class="nav-avatar-fallback">{{ substr($admin->nama, 0, 1) }}</div> @endif
+            </button>
+        </div>
+    </nav>
+
+    <div class="page">
+        <div class="page-header">
+            <div class="page-header-text">
+                <h1>Kelola Peminjaman</h1>
+                <p>Manajemen seluruh transaksi peminjaman buku perpustakaan</p>
+            </div>
+        </div>
+
+        {{-- FILTER TAB --}}
+        <div class="tab-bar">
+            <button class="tab-btn active" onclick="filterTab('semua', this)">
+                <i class="fa-solid fa-list"></i> Semua
+            </button>
+            <button class="tab-btn" onclick="filterTab('dipinjam', this)">
+                <i class="fa-solid fa-book-open"></i> Dipinjam
+            </button>
+            {{-- Status disesuaikan menjadi 'dikembalikan' sesuai gambar --}}
+            <button class="tab-btn" onclick="filterTab('dikembalikan', this)">
+                <i class="fa-solid fa-rotate-left"></i> Pengembalian
+            </button>
+        </div>
+
+        <div class="table-card-header">
+    <h2>Daftar Peminjaman</h2>
+    <div style="display:flex; gap:12px; align-items:center;">
+        {{-- TOMBOL UNDUH LAPORAN YANG HILANG --}}
+        <button class="btn-laporan" onclick="openLaporanModal()">
+            <i class="fa-solid fa-file-pdf"></i> Unduh Laporan
+        </button>
+        
+        {{-- TOMBOL TAMBAH PINJAMAN --}}
+        <button class="btn-add" onclick="openPinjamanModal()">
+            <i class="fa-solid fa-plus"></i> Tambah Pinjaman Manual
+        </button>
+    </div>
+</div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Sampul</th>
+                        <th>Siswa</th>
+                        <th>Buku</th>
+                        <th>Tgl Pinjam</th>
+                        <th>Batas Kembali</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="tabelPeminjaman">
+                    @forelse($semuaPeminjaman as $p)
+                    <tr data-status="{{ strtolower($p->status) }}">
+                        <td><img src="{{ $p->buku->tipe_sampul == 'url' ? $p->buku->sampul : asset('storage/'.$p->buku->sampul) }}" class="img-preview"></td>
+                        <td><strong>{{ $p->siswa->nama ?? $p->nama_siswa }}</strong></td>
+                        <td>{{ $p->buku->judul }}</td>
+                        <td>{{ \Carbon\Carbon::parse($p->tanggal_pinjam)->format('d M Y') }}</td>
+                        <td>{{ \Carbon\Carbon::parse($p->batas_kembali)->format('d M Y') }}</td>
+                        <td>
+                            <span class="badge {{ $p->status == 'dipinjam' ? 'badge-warn' : 'badge-success' }}">
+                                {{ strtoupper($p->status) }}
+                            </span>
+                        </td>
+                    </tr>
+                    @empty
+                    <tr><td colspan="6" style="text-align:center; padding:50px;">Belum ada data peminjaman</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {{-- MODAL LAPORAN --}}
+    <div class="modal-overlay" id="laporanModal">
+        <div class="modal-box">
+            <button class="modal-close" onclick="closeLaporanModal()"><i class="fa-solid fa-xmark"></i></button>
+            <p class="modal-title">Laporan Bulanan AksaraFlow</p>
+            <div class="form-group">
+                <label class="form-label">Pilih Bulan (2026)</label>
+                <select id="bulanLaporan" class="form-select">
+                    <option value="">-- Pilih Bulan --</option>
+                    @foreach(['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'] as $idx => $bln)
+                        <option value="{{ $idx + 1 }}">{{ $bln }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <button class="btn-submit" onclick="unduhLaporan()" style="background:#FF6B35; color:white; width:100%; padding:12px; border-radius:10px; border:none; font-weight:bold;">Unduh Laporan PDF</button>
+        </div>
+    </div>
+
+    {{-- MODAL TAMBAH PINJAMAN --}}
+    <div class="modal-overlay" id="pinjamanModal">
+        <div class="modal-box">
+            <button class="modal-close" onclick="closePinjamanModal()"><i class="fa-solid fa-xmark"></i></button>
+            <p class="modal-title">Input Pinjaman Baru</p>
+            <form action="{{ route('admin.peminjaman.simpan') }}" method="POST">
+                @csrf
+                <div class="form-group">
+                    <label class="form-label">Siswa</label>
+                    <select name="siswa_id" class="form-select" required>
+                        @foreach($siswas as $s) <option value="{{ $s->id }}">{{ $s->nama }}</option> @endforeach
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Buku</label>
+                    <select name="buku_id" class="form-select" required>
+                        @foreach($bukus as $b) <option value="{{ $b->id }}">{{ $b->judul }} (Stok: {{ $b->stok }})</option> @endforeach
+                    </select>
+                </div>
+                <button type="submit" class="btn-submit" style="background:#FF6B35; color:white; width:100%; padding:12px; border-radius:10px; border:none; font-weight:bold;">Simpan Pinjaman</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function filterTab(status, btn) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            
+            const rows = document.querySelectorAll('#tabelPeminjaman tr[data-status]');
+            rows.forEach(row => {
+                const s = row.getAttribute('data-status');
+                row.style.display = (status === 'semua' || s === status) ? '' : 'none';
+            });
+        }
+
+        function openLaporanModal() { document.getElementById('laporanModal').classList.add('open'); }
+        function closeLaporanModal() { document.getElementById('laporanModal').classList.remove('open'); }
+        function openPinjamanModal() { document.getElementById('pinjamanModal').classList.add('open'); }
+        function closePinjamanModal() { document.getElementById('pinjamanModal').classList.remove('open'); }
+
+        function unduhLaporan() {
+            const bulan = document.getElementById('bulanLaporan').value;
+            if (!bulan) return alert('Silakan pilih bulan!');
+            window.location.href = `/admin/laporan/download?bulan=${bulan}`;
+            closeLaporanModal();
+        }
+    </script>
+</body>
+</html>

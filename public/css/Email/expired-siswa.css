@@ -1,0 +1,50 @@
+body {
+    background: #FFF8E7;
+    font-family: 'Nunito', sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    margin: 0;
+}
+
+.card {
+    background: white;
+    padding: 40px;
+    border-radius: 26px;
+    text-align: center;
+    width: 90%;
+    max-width: 400px;
+    border: 3px solid #f0dfc0;
+    box-shadow: 0 10px 0 #e0cca8;
+}
+
+h2 {
+    font-family: 'Fredoka One', cursive;
+    color: #E74C3C;
+    margin-bottom: 10px;
+}
+
+p {
+    color: #7a6a50;
+    font-weight: 700;
+    line-height: 1.6;
+}
+
+.btn {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 12px 25px;
+    background: #9B59B6;
+    color: white;
+    text-decoration: none;
+    border-radius: 15px;
+    font-family: 'Fredoka One', cursive;
+    box-shadow: 0 5px 0 #7d3f96;
+    transition: 0.2s;
+}
+
+.btn:active {
+    transform: translateY(3px);
+    box-shadow: 0 2px 0 #7d3f96;
+}
